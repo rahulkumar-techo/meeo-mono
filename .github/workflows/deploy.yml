@@ -113,6 +113,7 @@ jobs:
     needs: [changes, verify]
     if: needs.changes.outputs.meeo-web == 'true' || inputs.force_deploy_all == true
     runs-on: ubuntu-latest
+    environment: meeo-secrets
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WEB }}
@@ -148,6 +149,7 @@ jobs:
     needs: [changes, verify]
     if: needs.changes.outputs.admin-dash == 'true' || inputs.force_deploy_all == true
     runs-on: ubuntu-latest
+    environment: meeo-secrets
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_ADMIN }}
@@ -225,6 +227,7 @@ jobs:
         inputs.force_deploy_all == true
       )
     runs-on: ubuntu-latest
+    environment: meeo-secrets
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -232,9 +235,9 @@ jobs:
       - name: Upload docker-compose.prod.yml to EC2
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST || secrets.VPS_HOST }}
           username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
+          key: ${{ secrets.EC2_SSH_KEY || secrets.VPS_SSH_KEY }}
           source: "docker-compose.prod.yml"
           target: "${{ vars.EC2_APP_DIR || '/opt/meeo-mono' }}"
 
@@ -247,9 +250,9 @@ jobs:
           EC2_APP_DIR: ${{ vars.EC2_APP_DIR || '/opt/meeo-mono' }}
           ENV_SERVER_B64: ${{ secrets.ENV_SERVER_B64 }}
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ secrets.EC2_HOST || secrets.VPS_HOST }}
           username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
+          key: ${{ secrets.EC2_SSH_KEY || secrets.VPS_SSH_KEY }}
           envs: GHCR_OWNER,GHCR_ACTOR,GHCR_PAT,EC2_APP_DIR,ENV_SERVER_B64
           script: |
             set -euo pipefail
