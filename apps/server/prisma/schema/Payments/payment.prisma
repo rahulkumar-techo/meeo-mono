@@ -1,0 +1,47 @@
+// Represents the overall payment associated with an order.
+model Payment {
+  id String @id @default(uuid()) @db.Uuid
+
+  orderId String @db.Uuid
+
+  provider      String
+  paymentMethod String?
+
+  status PaymentStatus @default(PENDING)
+
+  currency String @db.Char(3)
+
+  amount Decimal @db.Decimal(12, 2)
+
+  paidAmount Decimal @default(0) @db.Decimal(12, 2)
+
+  refundedAmount Decimal @default(0) @db.Decimal(12, 2)
+
+  providerCustomerId String?
+
+  metadata Json?
+
+  expiresAt DateTime?
+
+  paidAt   DateTime?
+  failedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  attempts PaymentAttempt[]
+
+  transactions PaymentTransaction[]
+
+  refunds Refund[]
+
+  // fix:expensive computations - Optimize sorting and provider/status filtering at scale
+  @@index([orderId])
+  @@index([status])
+  @@index([provider])
+  @@index([createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("payments")
+}

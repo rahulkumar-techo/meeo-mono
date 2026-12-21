@@ -1,0 +1,275 @@
+name: Build and Deploy Stack
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      force_deploy_all:
+        description: "Force rebuild and deploy all services"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # 1. Detect which apps changed so only modified services rebuild
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      meeo-web: ${{ steps.filter.outputs.meeo-web }}
+      admin-dash: ${{ steps.filter.outputs.admin-dash }}
+      compose: ${{ steps.filter.outputs.compose }}
+      owner: ${{ steps.meta.outputs.owner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize GHCR owner
+        id: meta
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Filter changed paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            server:
+              - 'apps/server/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+            meeo-web:
+              - 'apps/meeo-web/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+            admin-dash:
+              - 'apps/admin-dash/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+            compose:
+              - 'docker-compose.prod.yml'
+
+  # 2. Verify changed services before building container images
+  verify:
+    name: Verify Changed Apps
+    needs: changes
+    if: >-
+      needs.changes.outputs.server == 'true' ||
+      needs.changes.outputs.meeo-web == 'true' ||
+      needs.changes.outputs.admin-dash == 'true' ||
+      inputs.force_deploy_all == true
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client (if server changed)
+        if: needs.changes.outputs.server == 'true' || inputs.force_deploy_all == true
+        run: pnpm --filter server prisma:generate
+
+      - name: Typecheck & test changed apps
+        run: |
+          FILTERS=""
+          [ "${{ needs.changes.outputs.server }}" = "true" ] && FILTERS="$FILTERS --filter=server"
+          [ "${{ needs.changes.outputs.meeo-web }}" = "true" ] && FILTERS="$FILTERS --filter=meeo-web"
+          [ "${{ needs.changes.outputs.admin-dash }}" = "true" ] && FILTERS="$FILTERS --filter=admin-dash"
+          if [ "${{ inputs.force_deploy_all }}" = "true" ] || [ -z "${FILTERS// /}" ]; then
+            FILTERS=""
+          fi
+          pnpm turbo run typecheck $FILTERS
+          pnpm turbo run test $FILTERS
+
+  # 3. Build & push multi-stage Docker images to GHCR in parallel
+  build:
+    name: Build & Push (${{ matrix.service }})
+    needs: [changes, verify]
+    if: >-
+      needs.changes.outputs.server == 'true' ||
+      needs.changes.outputs.meeo-web == 'true' ||
+      needs.changes.outputs.admin-dash == 'true' ||
+      inputs.force_deploy_all == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: server
+            image: meeo-server
+            dockerfile: ./apps/server/Dockerfile
+            changed: ${{ needs.changes.outputs.server == 'true' || inputs.force_deploy_all == true }}
+          - service: meeo-web
+            image: meeo-web
+            dockerfile: ./apps/meeo-web/Dockerfile
+            changed: ${{ needs.changes.outputs.meeo-web == 'true' || inputs.force_deploy_all == true }}
+          - service: admin-dash
+            image: meeo-admin-dash
+            dockerfile: ./apps/admin-dash/Dockerfile
+            changed: ${{ needs.changes.outputs.admin-dash == 'true' || inputs.force_deploy_all == true }}
+    steps:
+      - name: Checkout repository
+        if: matrix.changed
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        if: matrix.changed
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        if: matrix.changed
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image
+        if: matrix.changed
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/${{ matrix.image }}:latest
+            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/${{ matrix.image }}:sha-${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+            BACKEND_INTERNAL_URL=${{ vars.BACKEND_INTERNAL_URL }}
+            NEXT_PUBLIC_BACKEND_INTERNAL_URL=${{ vars.NEXT_PUBLIC_BACKEND_INTERNAL_URL }}
+            NEXT_PUBLIC_WS_URL=${{ vars.NEXT_PUBLIC_WS_URL }}
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+            NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY }}
+            NEXT_PUBLIC_FIREBASE_API_KEY=${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+            NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+            NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+            NEXT_PUBLIC_FIREBASE_APP_ID=${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+            NEXT_PUBLIC_MESSAGING_SENDER_ID=${{ vars.NEXT_PUBLIC_MESSAGING_SENDER_ID }}
+            NEXT_PUBLIC_MEASUREMENT_ID=${{ vars.NEXT_PUBLIC_MEASUREMENT_ID }}
+            NEXT_PUBLIC_FIREBASE_WEB_PUSH_CERTIFICATION=${{ vars.NEXT_PUBLIC_FIREBASE_WEB_PUSH_CERTIFICATION }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  # 4. Sync compose/env safely and deploy only changed services on VPS
+  deploy:
+    name: Deploy to VPS via SSH
+    needs: [changes, build]
+    if: >-
+      always() &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (
+        needs.changes.outputs.server == 'true' ||
+        needs.changes.outputs.meeo-web == 'true' ||
+        needs.changes.outputs.admin-dash == 'true' ||
+        needs.changes.outputs.compose == 'true' ||
+        inputs.force_deploy_all == true
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload docker-compose.prod.yml to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "docker-compose.prod.yml"
+          target: "${{ vars.VPS_APP_DIR || '/opt/meeo-mono' }}"
+
+      - name: Pull updated images and recreate changed containers
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_OWNER: ${{ needs.changes.outputs.owner }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_PAT: ${{ secrets.GHCR_PAT }}
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/meeo-mono' }}
+          CHANGED_SERVER: ${{ needs.changes.outputs.server }}
+          CHANGED_WEB: ${{ needs.changes.outputs.meeo-web }}
+          CHANGED_ADMIN: ${{ needs.changes.outputs.admin-dash }}
+          CHANGED_COMPOSE: ${{ needs.changes.outputs.compose }}
+          FORCE_ALL: ${{ inputs.force_deploy_all }}
+          ENV_SERVER_B64: ${{ secrets.ENV_SERVER_B64 }}
+          ENV_WEB_B64: ${{ secrets.ENV_WEB_B64 }}
+          ENV_ADMIN_B64: ${{ secrets.ENV_ADMIN_B64 }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: GHCR_OWNER,GHCR_ACTOR,GHCR_PAT,VPS_APP_DIR,CHANGED_SERVER,CHANGED_WEB,CHANGED_ADMIN,CHANGED_COMPOSE,FORCE_ALL,ENV_SERVER_B64,ENV_WEB_B64,ENV_ADMIN_B64
+          script: |
+            set -euo pipefail
+            mkdir -p "$VPS_APP_DIR"
+            cd "$VPS_APP_DIR"
+
+            # Safe atomic .env sync when base64-encoded GitHub Secrets are configured
+            sync_env() {
+              local b64_val="$1"
+              local target="$2"
+              if [ -n "$b64_val" ]; then
+                umask 077
+                printf '%s' "$b64_val" | base64 -d > "${target}.tmp"
+                mv "${target}.tmp" "$target"
+              elif [ ! -f "$target" ]; then
+                touch "$target"
+                chmod 600 "$target"
+              fi
+            }
+
+            sync_env "${ENV_SERVER_B64:-}" ".env.server"
+            sync_env "${ENV_WEB_B64:-}" ".env.web"
+            sync_env "${ENV_ADMIN_B64:-}" ".env.admin"
+
+            printf '%s\n' "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
+
+            SERVICES=""
+            if [ "$FORCE_ALL" = "true" ] || [ "$CHANGED_COMPOSE" = "true" ]; then
+              SERVICES="server meeo-web admin-dash"
+            else
+              [ "$CHANGED_SERVER" = "true" ] && SERVICES="$SERVICES server"
+              [ "$CHANGED_WEB" = "true" ] && SERVICES="$SERVICES meeo-web"
+              [ "$CHANGED_ADMIN" = "true" ] && SERVICES="$SERVICES admin-dash"
+            fi
+
+            # Ensure backing databases are healthy before rolling app containers
+            GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml up -d postgres redis
+
+            if [ -n "${SERVICES// /}" ]; then
+              GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml pull $SERVICES
+              for svc in $SERVICES; do
+                GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml up -d --no-deps --remove-orphans "$svc"
+              done
+            fi
+
+            docker image prune -f

@@ -1,0 +1,23 @@
+{
+  "name": "meeo-mono",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:admin": "turbo run dev --filter=admin-dash",
+    "dev:web": "turbo run dev --filter=meeo-web",
+    "dev:server": "turbo run dev --filter=server",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "lint": "turbo run lint --filter=admin-dash --filter=meeo-web",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  }
+}

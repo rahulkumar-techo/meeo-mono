@@ -1,0 +1,456 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark, [data-theme="dark"], :is(.dark, [data-theme="dark"]) *));
+
+@layer base {
+  :root {
+    /* Meeo Core Brand Color Palette */
+    --primary: #412ce7;
+    --primary-container: #5b4dff;
+    --on-primary: #ffffff;
+    --on-primary-container: #efebff;
+    --primary-fixed: #e3dfff;
+    --primary-fixed-dim: #c4c0ff;
+    --on-primary-fixed: #110068;
+    --on-primary-fixed-variant: #3311dc;
+
+    /* Secondary Coral Accents */
+    --secondary: #ae3115;
+    --secondary-container: #fd6a49;
+    --on-secondary: #ffffff;
+    --on-secondary-container: #640f00;
+    --secondary-fixed: #ffdad2;
+    --secondary-fixed-dim: #ffb4a3;
+    --on-secondary-fixed: #3d0600;
+    --on-secondary-fixed-variant: #8c1900;
+
+    /* Tertiary Warm Amber */
+    --tertiary: #903700;
+    --tertiary-container: #b74800;
+    --on-tertiary: #ffffff;
+    --on-tertiary-container: #ffe8e0;
+    --tertiary-fixed: #ffdbcc;
+    --tertiary-fixed-dim: #ffb595;
+
+    /* Surface & Canvas Tokens */
+    --background: #faf8ff;
+    --surface: #faf8ff;
+    --surface-bright: #faf8ff;
+    --surface-dim: #d2d9f4;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f2f3ff;
+    --surface-container: #eaedff;
+    --surface-container-high: #e2e7ff;
+    --surface-container-highest: #dae2fd;
+    --surface-variant: #dae2fd;
+    --surface-tint: #4d3cf2;
+
+    /* Text & Content Colors */
+    --on-surface: #131b2e;
+    --on-surface-variant: #464556;
+    --on-background: #131b2e;
+
+    /* Outlines, Borders & Rings */
+    --outline: #777588;
+    --outline-variant: #c7c4d9;
+    --border: #e2e7ff;
+    --input: #e2e7ff;
+    --ring: #412ce7;
+
+    /* Error Tokens */
+    --error: #ba1a1a;
+    --error-container: #ffdad6;
+    --on-error: #ffffff;
+    --on-error-container: #93000a;
+
+    /* Inverse Tokens */
+    --inverse-surface: #283044;
+    --inverse-on-surface: #eef0ff;
+    --inverse-primary: #c4c0ff;
+  }
+
+  html.dark,
+  body.dark,
+  [data-theme="dark"] {
+    --background: #0b0f19;
+    --surface: #0b0f19;
+    --surface-bright: #171d2c;
+    --surface-dim: #070910;
+    --surface-container-lowest: #131826;
+    --surface-container-low: #182032;
+    --surface-container: #1e273d;
+    --surface-container-high: #26314c;
+    --surface-container-highest: #313d5e;
+    --surface-variant: #1e273d;
+
+    --on-surface: #f1f3fa;
+    --on-surface-variant: #a6abbf;
+    --on-background: #f1f3fa;
+
+    --outline: #868c9f;
+    --outline-variant: #28334d;
+    --border: #232d44;
+    --input: #232d44;
+
+    --primary: #685aff;
+    --primary-container: #5b4dff;
+    --on-primary: #ffffff;
+    --on-primary-container: #ffffff;
+
+    --secondary-container: #fd6a49;
+    --on-secondary-container: #ffffff;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--background);
+    color: var(--on-surface);
+    font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Dark mode automatic utility & token overrides */
+html.dark,
+body.dark,
+[data-theme="dark"] {
+  background-color: var(--background) !important;
+  color: var(--on-surface) !important;
+}
+
+/* Background surfaces & card containers in dark mode */
+.dark body,
+[data-theme="dark"] body {
+  background-color: var(--background) !important;
+  color: var(--on-surface) !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-white,
+  [class*="bg-white"],
+  [class*="bg-[#ffffff]"],
+  [class*="bg-[#faf8ff]"],
+  .bg-surface,
+  .bg-surface-container-lowest
+) {
+  background-color: var(--surface-container-lowest) !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  [class*="bg-[#faf8ff]/90"],
+  [class*="bg-[#faf8ff]/80"],
+  header
+) {
+  background-color: rgba(11, 15, 25, 0.88) !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-\[\#f2f3ff\],
+  [class*="bg-[#f2f3ff]"],
+  .bg-surface-container-low
+) {
+  background-color: var(--surface-container-low) !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-\[\#eaedff\],
+  [class*="bg-[#eaedff]"],
+  .bg-surface-container
+) {
+  background-color: var(--surface-container) !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-\[\#dae2fd\],
+  [class*="bg-[#dae2fd]"],
+  .bg-surface-container-high
+) {
+  background-color: var(--surface-container-high) !important;
+}
+
+/* Primary dark texts become crisp light text in dark mode */
+:is(.dark, [data-theme="dark"]) :is(
+  .text-\[\#131b2e\],
+  [class*="text-[#131b2e]"],
+  .text-on-surface
+) {
+  color: var(--on-surface) !important;
+}
+
+/* Muted secondary body texts */
+:is(.dark, [data-theme="dark"]) :is(
+  .text-\[\#464556\],
+  [class*="text-[#464556]"],
+  .text-on-surface-variant
+) {
+  color: var(--on-surface-variant) !important;
+}
+
+/* Outlines & tertiary captions */
+:is(.dark, [data-theme="dark"]) :is(
+  .text-\[\#777588\],
+  [class*="text-[#777588]"],
+  .text-outline
+) {
+  color: var(--outline) !important;
+}
+
+/* Borders & Dividers */
+:is(.dark, [data-theme="dark"]) :is(
+  .border-\[\#e2e7ff\],
+  [class*="border-[#e2e7ff]"],
+  .border-\[\#c7c4d9\],
+  [class*="border-[#c7c4d9]"],
+  .border-\[\#dae2fd\],
+  [class*="border-[#dae2fd]"],
+  .border-outline-variant,
+  .border-surface-container,
+  hr
+) {
+  border-color: var(--border) !important;
+}
+
+/* Native inputs, textareas, selects */
+:is(.dark, [data-theme="dark"]) :is(
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea
+) {
+  background-color: var(--surface-container-lowest) !important;
+  color: var(--on-surface) !important;
+  border-color: var(--border) !important;
+}
+
+/* Drawer and Dialog dark background support */
+:is(.dark, [data-theme="dark"]) .MuiPaper-root {
+  background-color: var(--surface-container-lowest) !important;
+  color: var(--on-surface) !important;
+  border-color: var(--border) !important;
+}
+
+/* Meeo Warm Palette Dark Mode Mappings */
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-\[\#FAF8F5\],
+  [class*="bg-[#FAF8F5]"]
+) {
+  background-color: #120F0D !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .bg-\[\#EFEAE4\],
+  [class*="bg-[#EFEAE4]"],
+  .bg-\[\#F3EFEA\],
+  [class*="bg-[#F3EFEA]"],
+  .bg-\[\#EAE4DC\],
+  [class*="bg-[#EAE4DC]"]
+) {
+  background-color: #1F1B18 !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .text-\[\#2D2621\],
+  [class*="text-[#2D2621]"]
+) {
+  color: #F8F5F0 !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .text-\[\#786C64\],
+  [class*="text-[#786C64]"]
+) {
+  color: #A39990 !important;
+}
+
+:is(.dark, [data-theme="dark"]) :is(
+  .border-\[\#E8E2DA\],
+  [class*="border-[#E8E2DA]"],
+  .border-\[\#E5DFD7\],
+  [class*="border-[#E5DFD7]"]
+) {
+  border-color: #2D2723 !important;
+}
+
+/* Custom Meeo utility classes */
+.bg-primary { background-color: var(--primary); }
+.bg-primary-container { background-color: var(--primary-container); }
+.bg-secondary-container { background-color: var(--secondary-container); }
+.text-primary { color: var(--primary); }
+.text-secondary { color: var(--secondary); }
+.text-secondary-container { color: var(--secondary-container); }
+.text-error { color: var(--error); }
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.material-symbols-outlined.fill {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Meeo Motion Running Animations */
+@keyframes meeoFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(0.8deg);
+  }
+}
+
+@keyframes meeoAuraPulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(1.18) rotate(180deg);
+    opacity: 0.52;
+  }
+}
+
+@keyframes meeoSheen {
+  0% {
+    transform: translateX(-140%) skewX(-25deg);
+  }
+  45%, 100% {
+    transform: translateX(260%) skewX(-25deg);
+  }
+}
+
+@keyframes meeoPulseSlow {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.08);
+  }
+}
+
+.animate-meeo-float {
+  animation: meeoFloat 4.6s ease-in-out infinite;
+}
+
+.animate-meeo-aura {
+  animation: meeoAuraPulse 8.5s ease-in-out infinite alternate;
+}
+
+.animate-meeo-sheen {
+  animation: meeoSheen 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-meeo-pulse-slow {
+  animation: meeoPulseSlow 2.8s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Meeo Premium Footwear & Lifestyle Design System
+   ========================================================================== */
+:root {
+  --urban-primary: #2D2621;
+  --urban-primary-dark: #1A1614;
+  --urban-primary-light: #F5EBE6;
+  --urban-secondary: #8C5338;
+  --urban-secondary-dark: #6E3F29;
+  --urban-accent: #C27838;
+  --urban-bg: #FAF8F5;
+  --urban-dark-bg: #120F0D;
+  --urban-surface: #FFFFFF;
+  --urban-subtle: #F3EFEA;
+  --urban-text-primary: #2D2621;
+  --urban-text-secondary: #786C64;
+  --urban-border: #E8E2DA;
+}
+
+.font-serif {
+  font-family: var(--font-playfair), "Playfair Display", Georgia, serif;
+}
+
+.font-sans {
+  font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Background utilities */
+.bg-urban-primary { background-color: #2D2621; }
+.bg-urban-primary-dark { background-color: #1A1614; }
+.bg-urban-primary-light { background-color: #F5EBE6; }
+.bg-urban-secondary { background-color: #8C5338; }
+.bg-urban-secondary-dark { background-color: #6E3F29; }
+.bg-urban-accent { background-color: #C27838; }
+.bg-urban-bg { background-color: #FAF8F5; }
+.bg-urban-surface { background-color: #FFFFFF; }
+.bg-urban-subtle { background-color: #F3EFEA; }
+
+/* Text utilities */
+.text-urban-primary { color: #2D2621; }
+.text-urban-secondary { color: #786C64; }
+.text-urban-accent { color: #C27838; }
+.text-urban-light { color: #F5EBE6; }
+
+/* Border utilities */
+.border-urban { border-color: #E8E2DA; }
+.border-urban-secondary { border-color: #8C5338; }
+
+/* Micro-animations */
+@keyframes urbanFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes urbanFloatSoft {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.4deg);
+  }
+}
+
+@keyframes urbanHaloGlow {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+.animate-urban-fadeInUp {
+  animation: urbanFadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-urban-float {
+  animation: urbanFloatSoft 6s ease-in-out infinite;
+}
+
+.animate-urban-halo {
+  animation: urbanHaloGlow 5s ease-in-out infinite alternate;
+}

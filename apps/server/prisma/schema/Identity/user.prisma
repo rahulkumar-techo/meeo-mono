@@ -1,0 +1,70 @@
+// Represents a customer, admin, or other authenticated user in the system.
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+
+  // Optional contact information.
+  email String? @unique
+  phone String? @unique
+
+  passwordHash String?
+  firstName    String?
+  lastName     String?
+
+  // Profile information.
+  avatarUrl String?
+
+  // Identity verification 
+  emailVerified Boolean    @default(false)
+  phoneVerified Boolean    @default(false)
+  status        UserStatus @default(ACTIVE)
+
+  lastLoginAt DateTime?
+
+  // Date and time 
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Authentication accounts
+  authAccounts AuthAccount[]
+
+  // Related models and tables.
+  addresses              Address[]
+  sessions               UserSession[]
+  roles                  UserRole[]
+  carts                  Cart[]
+  wishlist               Wishlist?
+  orders                 Order[]
+  reviews                Review[]
+  reviewReports          ReviewReport[]          @relation("UserReviewReports")
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  deviceTokens           DeviceToken[]
+  idempotencyKeys        IdempotencyKey[]
+
+  // events track
+  eventTrack    UserEvent[]
+  userBehaviour UserBehaviorSummary?
+  userInterests UserInterest[]
+
+  createdRefunds    Refund[]         @relation("RefundRequestedBy")
+  createdCategories Category[]       @relation("CategoryCreatedBy")
+  createdBrands     Brand[]          @relation("BrandCreatedBy")
+  createdProducts   Product[]        @relation("ProductCreatedBy")
+  createdPromotions Promotion[]      @relation("PromotionCreatedBy")
+  promotionUsages   PromotionUsage[]
+  auditLogs         AuditLog[]       @relation("AuditActor")
+
+  verifiedTaxClassifications TaxClassification[] @relation("ClassificationVerifiedBy")
+  createdGstRules            GstRule[]           @relation("GstRuleCreatedBy")
+  approvedGstRules           GstRule[]           @relation("GstRuleApprovedBy")
+  publishedGstRules          GstRule[]           @relation("GstRulePublishedBy")
+  gstRuleAudits              GstRuleAudit[]      @relation("GstRuleAuditActor")
+  sellerTaxProfiles          SellerTaxProfile[]  @relation("UserSellerTaxProfiles")
+
+  // Indexes.
+  @@index([status])
+  @@index([createdAt])
+  @@map("users")
+}

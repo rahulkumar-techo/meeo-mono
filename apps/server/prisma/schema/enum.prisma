@@ -1,0 +1,258 @@
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BLOCKED
+  PENDING_VERIFICATION
+}
+
+enum AuthProvider {
+  PASSWORD
+  GOOGLE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum InventoryTransactionType {
+  STOCK_ADDED
+  STOCK_REMOVED
+  ORDER_RESERVED
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+  RETURNED
+  MANUAL_ADJUSTMENT
+}
+
+enum InventoryReservationStatus {
+  ACTIVE
+  CONFIRMED
+  RELEASED
+  EXPIRED
+}
+
+enum OrderStatus {
+  PENDING
+  PAYMENT_PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  REQUIRES_ACTION
+  SUCCESS
+  FAILED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  PAID
+}
+
+enum PaymentAttemptStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum PaymentTransactionType {
+  AUTHORIZE
+  CAPTURE
+  CHARGE
+  VOID
+  REFUND
+  REVERSAL
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+enum ProcessedEventStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum CouponType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_SHIPPING
+}
+
+enum CouponStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReviewReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  FAKE_REVIEW
+  OFF_TOPIC
+  OTHER
+}
+
+enum ReviewReportStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  ACTIONED
+}
+
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum PromotionStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  EXPIRED
+  ARCHIVED
+}
+
+enum PromotionType {
+  PERCENTAGE
+  FIXED_DISCOUNT
+  BUY_X_GET_Y
+  FREE_SHIPPING
+  PRODUCT_DISCOUNT
+  CATEGORY_DISCOUNT
+  BRAND_DISCOUNT
+  FLASH_SALE
+}
+
+enum PromotionStackingRule {
+  EXCLUSIVE
+  STACKABLE_WITH_OTHERS
+  STACKABLE_WITH_COUPONS
+}
+
+enum CustomerSegment {
+  ALL
+  FIRST_TIME_BUYER
+  VIP
+  RETURNING
+  REGISTERED
+}
+
+enum AttributeStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+// Tracked user behaviour enums
+enum UserEventType {
+  SESSION_STARTED
+  SESSION_ENDED
+
+  PRODUCT_VIEWED
+  PRODUCT_SEARCHED
+  CATEGORY_VIEWED
+  FILTER_USED
+  SORT_USED
+
+  WISHLIST_ADDED
+  WISHLIST_REMOVED
+
+  CART_ADDED
+  CART_REMOVED
+
+  CHECKOUT_STARTED
+  PAYMENT_STARTED
+  PAYMENT_FAILED
+  PAYMENT_SUCCESS
+
+  ORDER_CREATED
+  ORDER_CANCELLED
+  ORDER_COMPLETED
+
+  REVIEW_CREATED
+  COUPON_APPLIED
+  COUPON_FAILED
+}
+
+enum TaxVerificationStatus {
+  VERIFIED
+  UNVERIFIED
+  FLAGGED_FOR_REVIEW
+}
+
+enum GstTaxTreatment {
+  TAXABLE
+  NIL_RATED
+  EXEMPT
+  ZERO_RATED
+  NON_TAXABLE
+}
+
+enum GstRuleStatus {
+  DRAFT
+  APPROVED
+  SCHEDULED
+  ACTIVE
+  RETIRED
+}
+
+enum SellerGstRegistrationType {
+  REGULAR
+  COMPOSITION
+  UNREGISTERED
+}
+
+enum SellerTaxStatus {
+  ACTIVE
+  SUSPENDED
+}

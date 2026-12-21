@@ -1,0 +1,36 @@
+// Represents a customer's rating and review for a product.
+model Review {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+
+  productId String @db.Uuid
+
+  rating Int
+
+  title   String?
+  content String?
+  images  Image[] @relation("ReviewImages")
+
+  isVerifiedPurchase Boolean @default(false)
+
+  status ReviewStatus @default(PENDING)
+
+  moderatedBy    String?   @db.Uuid
+  moderatedAt    DateTime?
+  moderationNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id])
+  product Product        @relation(fields: [productId], references: [id])
+  reports ReviewReport[]
+
+  @@unique([userId, productId])
+  @@index([productId, status])
+  @@index([userId])
+  @@index([rating])
+  @@index([status])
+  @@map("reviews")
+}
