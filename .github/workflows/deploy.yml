@@ -18,7 +18,7 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  # 1. Detect which apps changed so only modified services rebuild
+  # 1. Detect which apps changed so only modified services deploy
   changes:
     name: Detect Changed Services
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
             compose:
               - 'docker-compose.prod.yml'
 
-  # 2. Verify changed services before building container images
+  # 2. Verify changed services before deploying
   verify:
     name: Verify Changed Apps
     needs: changes
@@ -107,42 +107,90 @@ jobs:
           pnpm turbo run typecheck $FILTERS
           pnpm turbo run test $FILTERS
 
-  # 3. Build & push multi-stage Docker images to GHCR in parallel
-  build:
-    name: Build & Push (${{ matrix.service }})
+  # 3a. Deploy meeo-web to Vercel when changed
+  deploy-web:
+    name: Deploy meeo-web to Vercel
     needs: [changes, verify]
-    if: >-
-      needs.changes.outputs.server == 'true' ||
-      needs.changes.outputs.meeo-web == 'true' ||
-      needs.changes.outputs.admin-dash == 'true' ||
-      inputs.force_deploy_all == true
+    if: needs.changes.outputs.meeo-web == 'true' || inputs.force_deploy_all == true
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WEB }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build production output
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy prebuilt bundle to Vercel
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  # 3b. Deploy admin-dash to Vercel when changed
+  deploy-admin:
+    name: Deploy admin-dash to Vercel
+    needs: [changes, verify]
+    if: needs.changes.outputs.admin-dash == 'true' || inputs.force_deploy_all == true
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_ADMIN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build production output
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy prebuilt bundle to Vercel
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  # 3c. Build & push server Docker image to GHCR when changed
+  build-server:
+    name: Build & Push Server Image
+    needs: [changes, verify]
+    if: needs.changes.outputs.server == 'true' || inputs.force_deploy_all == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: server
-            image: meeo-server
-            dockerfile: ./apps/server/Dockerfile
-            changed: ${{ needs.changes.outputs.server == 'true' || inputs.force_deploy_all == true }}
-          - service: meeo-web
-            image: meeo-web
-            dockerfile: ./apps/meeo-web/Dockerfile
-            changed: ${{ needs.changes.outputs.meeo-web == 'true' || inputs.force_deploy_all == true }}
-          - service: admin-dash
-            image: meeo-admin-dash
-            dockerfile: ./apps/admin-dash/Dockerfile
-            changed: ${{ needs.changes.outputs.admin-dash == 'true' || inputs.force_deploy_all == true }}
     steps:
       - name: Checkout repository
-        if: matrix.changed
         uses: actions/checkout@v4
 
       - name: Log in to GitHub Container Registry
-        if: matrix.changed
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -150,47 +198,29 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Docker Buildx
-        if: matrix.changed
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push Docker image
-        if: matrix.changed
+      - name: Build and push server Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: ./apps/server/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/${{ matrix.image }}:latest
-            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/${{ matrix.image }}:sha-${{ github.sha }}
-          build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
-            BACKEND_INTERNAL_URL=${{ vars.BACKEND_INTERNAL_URL }}
-            NEXT_PUBLIC_BACKEND_INTERNAL_URL=${{ vars.NEXT_PUBLIC_BACKEND_INTERNAL_URL }}
-            NEXT_PUBLIC_WS_URL=${{ vars.NEXT_PUBLIC_WS_URL }}
-            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
-            NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY }}
-            NEXT_PUBLIC_FIREBASE_API_KEY=${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
-            NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-            NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-            NEXT_PUBLIC_FIREBASE_APP_ID=${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
-            NEXT_PUBLIC_MESSAGING_SENDER_ID=${{ vars.NEXT_PUBLIC_MESSAGING_SENDER_ID }}
-            NEXT_PUBLIC_MEASUREMENT_ID=${{ vars.NEXT_PUBLIC_MEASUREMENT_ID }}
-            NEXT_PUBLIC_FIREBASE_WEB_PUSH_CERTIFICATION=${{ vars.NEXT_PUBLIC_FIREBASE_WEB_PUSH_CERTIFICATION }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/meeo-server:latest
+            ${{ env.REGISTRY }}/${{ needs.changes.outputs.owner }}/meeo-server:sha-${{ github.sha }}
+          cache-from: type=gha,scope=meeo-server
+          cache-to: type=gha,scope=meeo-server,mode=max
 
-  # 4. Sync compose/env safely and deploy only changed services on VPS
-  deploy:
-    name: Deploy to VPS via SSH
-    needs: [changes, build]
+  # 4. Deploy server container on AWS EC2 t2.micro via SSH
+  deploy-server:
+    name: Deploy Server to AWS EC2
+    needs: [changes, build-server]
     if: >-
       always() &&
-      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.build-server.result == 'success' || needs.build-server.result == 'skipped') &&
       (
         needs.changes.outputs.server == 'true' ||
-        needs.changes.outputs.meeo-web == 'true' ||
-        needs.changes.outputs.admin-dash == 'true' ||
         needs.changes.outputs.compose == 'true' ||
         inputs.force_deploy_all == true
       )
@@ -199,77 +229,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Upload docker-compose.prod.yml to VPS
+      - name: Upload docker-compose.prod.yml to EC2
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
           source: "docker-compose.prod.yml"
-          target: "${{ vars.VPS_APP_DIR || '/opt/meeo-mono' }}"
+          target: "${{ vars.EC2_APP_DIR || '/opt/meeo-mono' }}"
 
-      - name: Pull updated images and recreate changed containers
+      - name: Pull image and restart server on EC2
         uses: appleboy/ssh-action@v1.0.3
         env:
           GHCR_OWNER: ${{ needs.changes.outputs.owner }}
           GHCR_ACTOR: ${{ github.actor }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
-          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/meeo-mono' }}
-          CHANGED_SERVER: ${{ needs.changes.outputs.server }}
-          CHANGED_WEB: ${{ needs.changes.outputs.meeo-web }}
-          CHANGED_ADMIN: ${{ needs.changes.outputs.admin-dash }}
-          CHANGED_COMPOSE: ${{ needs.changes.outputs.compose }}
-          FORCE_ALL: ${{ inputs.force_deploy_all }}
+          EC2_APP_DIR: ${{ vars.EC2_APP_DIR || '/opt/meeo-mono' }}
           ENV_SERVER_B64: ${{ secrets.ENV_SERVER_B64 }}
-          ENV_WEB_B64: ${{ secrets.ENV_WEB_B64 }}
-          ENV_ADMIN_B64: ${{ secrets.ENV_ADMIN_B64 }}
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          envs: GHCR_OWNER,GHCR_ACTOR,GHCR_PAT,VPS_APP_DIR,CHANGED_SERVER,CHANGED_WEB,CHANGED_ADMIN,CHANGED_COMPOSE,FORCE_ALL,ENV_SERVER_B64,ENV_WEB_B64,ENV_ADMIN_B64
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: GHCR_OWNER,GHCR_ACTOR,GHCR_PAT,EC2_APP_DIR,ENV_SERVER_B64
           script: |
             set -euo pipefail
-            mkdir -p "$VPS_APP_DIR"
-            cd "$VPS_APP_DIR"
+            mkdir -p "$EC2_APP_DIR"
+            cd "$EC2_APP_DIR"
 
-            # Safe atomic .env sync when base64-encoded GitHub Secrets are configured
-            sync_env() {
-              local b64_val="$1"
-              local target="$2"
-              if [ -n "$b64_val" ]; then
-                umask 077
-                printf '%s' "$b64_val" | base64 -d > "${target}.tmp"
-                mv "${target}.tmp" "$target"
-              elif [ ! -f "$target" ]; then
-                touch "$target"
-                chmod 600 "$target"
-              fi
-            }
-
-            sync_env "${ENV_SERVER_B64:-}" ".env.server"
-            sync_env "${ENV_WEB_B64:-}" ".env.web"
-            sync_env "${ENV_ADMIN_B64:-}" ".env.admin"
+            # Safe atomic .env.server sync when base64 secret is configured
+            if [ -n "${ENV_SERVER_B64:-}" ]; then
+              umask 077
+              printf '%s' "$ENV_SERVER_B64" | base64 -d > .env.server.tmp
+              mv .env.server.tmp .env.server
+            elif [ ! -f .env.server ]; then
+              touch .env.server
+              chmod 600 .env.server
+            fi
 
             printf '%s\n' "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
 
-            SERVICES=""
-            if [ "$FORCE_ALL" = "true" ] || [ "$CHANGED_COMPOSE" = "true" ]; then
-              SERVICES="server meeo-web admin-dash"
-            else
-              [ "$CHANGED_SERVER" = "true" ] && SERVICES="$SERVICES server"
-              [ "$CHANGED_WEB" = "true" ] && SERVICES="$SERVICES meeo-web"
-              [ "$CHANGED_ADMIN" = "true" ] && SERVICES="$SERVICES admin-dash"
-            fi
-
-            # Ensure backing databases are healthy before rolling app containers
             GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml up -d postgres redis
-
-            if [ -n "${SERVICES// /}" ]; then
-              GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml pull $SERVICES
-              for svc in $SERVICES; do
-                GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml up -d --no-deps --remove-orphans "$svc"
-              done
-            fi
+            GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml pull server
+            GHCR_OWNER="$GHCR_OWNER" docker compose -f docker-compose.prod.yml up -d --no-deps --remove-orphans server
 
             docker image prune -f

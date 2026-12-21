@@ -34,7 +34,6 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Strip X-Powered-By header to prevent server fingerprinting
-  output: "standalone",
   poweredByHeader: false,
   reactCompiler: true,
   images: {

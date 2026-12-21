@@ -7,7 +7,6 @@ const rawBackend =
 const backendBase = rawBackend.replace(/\/api\/v1\/?$/, "");
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   reactCompiler: true,
   env: {
     BACKEND_INTERNAL_URL: rawBackend,
